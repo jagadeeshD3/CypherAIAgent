@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neo4j Cypher Agent</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --accent: #00d4aa;
+      --accent2: #7c6af7;
+      --danger: #ff5c5c;
+      --warn: #f5a623;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --code-bg: #111827;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      padding: 20px 40px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    header .logo {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header span { color: var(--muted); font-size: 0.85rem; }
+
+    /* ── Main layout ── */
+    main {
+      width: 100%;
+      max-width: 960px;
+      padding: 40px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* ── Upload card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: var(--accent2);
+      color: #fff;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 48px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(0, 212, 170, 0.04);
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+    }
+
+    .drop-zone p { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+    .drop-zone strong { color: var(--text); }
+
+    .file-selected {
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: rgba(0, 212, 170, 0.08);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Generate button */
+    .btn-generate {
+      width: 100%;
+      margin-top: 20px;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-generate:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Progress ── */
+    .progress-card {
+      display: none;
+    }
+
+    .progress-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .progress-list li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      transition: color 0.3s;
+    }
+
+    .progress-list li.active { color: var(--text); }
+    .progress-list li.done { color: var(--accent); }
+    .progress-list li.error { color: var(--danger); }
+
+    .step-icon { font-size: 1.1rem; width: 24px; text-align: center; }
+
+    /* Spinner */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Warnings ── */
+    .warnings-box {
+      background: rgba(245, 166, 35, 0.08);
+      border: 1px solid var(--warn);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .warnings-box h3 { color: var(--warn); font-size: 0.9rem; margin-bottom: 8px; }
+    .warnings-box ul { padding-left: 18px; font-size: 0.85rem; color: var(--muted); }
+
+    /* ── Validation status ── */
+    .validation-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+
+    .validation-badge.pass {
+      background: rgba(0, 212, 170, 0.12);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+
+    .validation-badge.fail {
+      background: rgba(255, 92, 92, 0.12);
+      color: var(--danger);
+      border: 1px solid var(--danger);
+    }
+
+    /* ── Script output ── */
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .btn-download {
+      padding: 10px 20px;
+      background: var(--surface2);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      color: var(--accent);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+
+    .btn-download:hover {
+      background: rgba(0, 212, 170, 0.1);
+    }
+
+    .btn-copy {
+      padding: 10px 20px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-copy:hover { border-color: var(--accent2); color: var(--text); }
+
+    .script-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .script-toolbar {
+      background: var(--surface2);
+      padding: 10px 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    pre {
+      padding: 24px;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 0.82rem;
+      line-height: 1.7;
+      color: #a8b3cf;
+      max-height: 560px;
+    }
+
+    /* Simple syntax highlighting via spans (added by JS) */
+    .kw { color: #7c6af7; font-weight: bold; }     /* keywords */
+    .cm { color: #4a5568; font-style: italic; }    /* comments */
+    .str { color: #68d391; }                        /* strings */
+    .lbl { color: #00d4aa; }                        /* labels */
+    .fn { color: #f6ad55; }                         /* functions */
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 1.6rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── Steps accordion ── */
+    .steps-toggle {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      margin-top: 16px;
+    }
+
+    .steps-toggle:hover { border-color: var(--accent2); color: var(--text); }
+
+    .steps-detail {
+      display: none;
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .step-tab {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .step-pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #a8b3cf;
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+    }
+
+    /* ── Error state ── */
+    .error-box {
+      background: rgba(255, 92, 92, 0.08);
+      border: 1px solid var(--danger);
+      border-radius: 8px;
+      padding: 16px;
+      color: var(--danger);
+      font-size: 0.88rem;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🧠</div>
+  <div>
+    <h1>Neo4j Cypher Agent</h1>
+    <span>LangChain · GPT-4o · Agentic Schema Conversion</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Upload Card -->
+  <div class="card">
+    <h2>📂 Upload Schema <span class="badge">JSON → Cypher</span></h2>
+
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".json" />
+      <div class="upload-icon">⬆️</div>
+      <strong>Click to upload or drag & drop your JSON schema</strong>
+      <p>Supports Neo4j schema explorer exports · .json only</p>
+    </div>
+
+    <div class="file-selected hidden" id="fileSelected">
+      <span>📄</span>
+      <span id="fileName">—</span>
+      <span style="color: var(--accent); margin-left: auto;">✓ Ready</span>
+    </div>
+
+    <button class="btn-generate" id="generateBtn" disabled>
+      <span id="btnIcon">⚡</span>
+      <span id="btnText">Generate Cypher Script</span>
+    </button>
+  </div>
+
+  <!-- Progress Card -->
+  <div class="card progress-card" id="progressCard">
+    <h2>🤖 Agent Pipeline</h2>
+    <ul class="progress-list" id="progressList">
+      <li id="step0"><span class="step-icon">🔍</span> Step 0: Validate & parse schema</li>
+      <li id="step1"><span class="step-icon">🧱</span> Step 1: Extract node constraints & indexes</li>
+      <li id="step2"><span class="step-icon">🔗</span> Step 2: Extract relationship documentation</li>
+      <li id="step3"><span class="step-icon">🔒</span> Step 3: Generate constraints & metadata header</li>
+      <li id="step4"><span class="step-icon">🧩</span> Step 4: Combine & deduplicate final script</li>
+      <li id="step5"><span class="step-icon">✅</span> Step 5: Final validation pass</li>
+    </ul>
+  </div>
+
+  <!-- Error box -->
+  <div class="error-box hidden" id="errorBox"></div>
+
+  <!-- Output Card -->
+  <div class="card hidden" id="outputCard">
+    <div class="output-header">
+      <div>
+        <h2 style="margin-bottom: 8px;">🗄️ Generated Cypher Script</h2>
+        <span id="validationBadge" class="validation-badge pass">✅ Syntax Validated</span>
+      </div>
+      <div style="display:flex; gap: 10px;">
+        <button class="btn-copy" id="copyBtn">📋 Copy</button>
+        <a class="btn-download" id="downloadBtn" href="/api/download" download="neo4j_schema.cypher">
+          ⬇️ Download .cypher
+        </a>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-bar" id="statsBar" style="margin-bottom: 20px;"></div>
+
+    <!-- Warnings -->
+    <div class="warnings-box hidden" id="warningsBox">
+      <h3>⚠️ Schema Warnings</h3>
+      <ul id="warningsList"></ul>
+    </div>
+
+    <!-- Script viewer -->
+    <div class="script-box">
+      <div class="script-toolbar">
+        <div class="dot" style="background: #ff5f57;"></div>
+        <div class="dot" style="background: #febc2e;"></div>
+        <div class="dot" style="background: #28c840;"></div>
+        <span style="margin-left: 8px;">neo4j_schema.cypher</span>
+      </div>
+      <pre id="scriptOutput"></pre>
+    </div>
+
+    <!-- Steps breakdown -->
+    <button class="steps-toggle" onclick="toggleSteps()">🔬 Show intermediate steps</button>
+    <div class="steps-detail" id="stepsDetail">
+      <div class="step-tab">Step 1 — Node Constraints</div>
+      <div class="step-pre" id="stepNode"></div>
+      <div class="step-tab">Step 2 — Relationship Docs</div>
+      <div class="step-pre" id="stepRel"></div>
+      <div class="step-tab">Step 3 — Header / Meta</div>
+      <div class="step-pre" id="stepHeader"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const fileSelected = document.getElementById('fileSelected');
+  const fileName = document.getElementById('fileName');
+  const generateBtn = document.getElementById('generateBtn');
+  const btnText = document.getElementById('btnText');
+  const btnIcon = document.getElementById('btnIcon');
+  const progressCard = document.getElementById('progressCard');
+  const outputCard = document.getElementById('outputCard');
+  const errorBox = document.getElementById('errorBox');
+  const scriptOutput = document.getElementById('scriptOutput');
+
+  let selectedFile = null;
+
+  // ── File selection ─────────────────────────────────────────────────────────
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (file) setFile(file);
+  });
+
+  // Drag and drop
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.json')) setFile(file);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    fileName.textContent = file.name + ` (${(file.size / 1024).toFixed(1)} KB)`;
+    fileSelected.classList.remove('hidden');
+    generateBtn.disabled = false;
+  }
+
+  // ── Generate ───────────────────────────────────────────────────────────────
+  generateBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    // Reset UI
+    outputCard.classList.add('hidden');
+    errorBox.classList.add('hidden');
+    progressCard.style.display = 'block';
+    setAllStepsDefault();
+
+    generateBtn.disabled = true;
+    btnIcon.textContent = '';
+    btnText.textContent = 'Generating…';
+
+    // Animate steps
+    let stepIndex = 0;
+    const stepIds = ['step0', 'step1', 'step2', 'step3', 'step4', 'step5'];
+    const stepInterval = setInterval(() => {
+      if (stepIndex > 0) markStep(stepIds[stepIndex - 1], 'done');
+      if (stepIndex < stepIds.length) {
+        markStep(stepIds[stepIndex], 'active');
+        stepIndex++;
+      }
+    }, 3200);
+
+    const formData = new FormData();
+    formData.append('schema', selectedFile);
+
+    try {
+      const resp = await fetch('/api/generate', { method: 'POST', body: formData });
+      clearInterval(stepInterval);
+
+      if (!resp.ok) {
+        const err = await resp.json();
+        showError(err.error || 'Server error');
+        resetBtn();
+        return;
+      }
+
+      const data = await resp.json();
+
+      // Mark all steps done
+      stepIds.forEach(id => markStep(id, 'done'));
+      setTimeout(() => renderOutput(data), 600);
+
+    } catch (err) {
+      clearInterval(stepInterval);
+      showError('Network error: ' + err.message);
+    } finally {
+      resetBtn();
+    }
+  });
+
+  function resetBtn() {
+    generateBtn.disabled = false;
+    btnIcon.textContent = '⚡';
+    btnText.textContent = 'Generate Cypher Script';
+  }
+
+  // ── Step markers ──────────────────────────────────────────────────────────
+  const STEP_ICONS = {
+    step0:'🔍', step1:'🧱', step2:'🔗', step3:'🔒', step4:'🧩', step5:'✅'
+  };
+
+  function markStep(id, state) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = state;
+
+    // Always rebuild the icon slot safely
+    let iconSlot = el.querySelector('.step-icon, .spinner');
+    if (!iconSlot) {
+      iconSlot = document.createElement('span');
+      iconSlot.className = 'step-icon';
+      el.prepend(iconSlot);
+    }
+
+    if (state === 'done') {
+      iconSlot.outerHTML = '<span class="step-icon">✅</span>';
+    } else if (state === 'active') {
+      iconSlot.outerHTML = '<div class="spinner"></div>';
+    } else if (state === 'error') {
+      iconSlot.outerHTML = '<span class="step-icon">❌</span>';
+    } else {
+      iconSlot.outerHTML = `<span class="step-icon">${STEP_ICONS[id] || '⏳'}</span>`;
+    }
+  }
+
+  function setAllStepsDefault() {
+    Object.keys(STEP_ICONS).forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = '';
+      const existing = el.querySelector('.step-icon, .spinner');
+      const fresh = document.createElement('span');
+      fresh.className = 'step-icon';
+      fresh.textContent = STEP_ICONS[id];
+      if (existing) existing.replaceWith(fresh);
+      else el.prepend(fresh);
+    });
+  }
+
+  // ── Output rendering ──────────────────────────────────────────────────────
+  function renderOutput(data) {
+    outputCard.classList.remove('hidden');
+
+    // Validation badge
+    const badge = document.getElementById('validationBadge');
+    if (data.validation_passed) {
+      badge.className = 'validation-badge pass';
+      badge.textContent = '✅ Syntax Validated';
+    } else {
+      badge.className = 'validation-badge fail';
+      badge.textContent = `⚠️ ${data.validation_errors?.length || 0} warning(s)`;
+    }
+
+    // Stats
+    const script = data.cypher_script || '';
+    const constraints = (script.match(/CREATE CONSTRAINT/gi) || []).length;
+    const indexes = (script.match(/CREATE INDEX/gi) || []).length;
+    const comments = (script.match(/^\/\//gm) || []).length;
+    const lines = script.split('\n').length;
+
+    document.getElementById('statsBar').innerHTML = `
+      <div class="stat"><div class="stat-num">${constraints}</div><div class="stat-label">Constraints</div></div>
+      <div class="stat"><div class="stat-num">${indexes}</div><div class="stat-label">Indexes</div></div>
+      <div class="stat"><div class="stat-num">${comments}</div><div class="stat-label">Comments</div></div>
+      <div class="stat"><div class="stat-num">${lines}</div><div class="stat-label">Lines</div></div>
+    `;
+
+    // Warnings
+    const warningsBox = document.getElementById('warningsBox');
+    if (data.warnings && data.warnings.length > 0) {
+      warningsBox.classList.remove('hidden');
+      document.getElementById('warningsList').innerHTML =
+        data.warnings.map(w => `<li>${w}</li>`).join('');
+    }
+
+    // Script
+    scriptOutput.innerHTML = highlight(script);
+
+    // Steps breakdown
+    document.getElementById('stepNode').textContent = data.steps?.node_constraints || '';
+    document.getElementById('stepRel').textContent = data.steps?.rel_docs || '';
+    document.getElementById('stepHeader').textContent = data.steps?.header || '';
+
+    // Scroll to output
+    outputCard.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ── Syntax highlighting ───────────────────────────────────────────────────
+  function highlight(code) {
+    return code
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/(\/\/[^\n]*)/g, '<span class="cm">$1</span>')
+      .replace(/\b(CREATE|CONSTRAINT|INDEX|ON|FOR|REQUIRE|IF|NOT|EXISTS|CALL|DROP|IS|UNIQUE|UNIQUE|ASSERT)\b/g, '<span class="kw">$1</span>')
+      .replace(/`([^`]+)`/g, '<span class="lbl">`$1`</span>')
+      .replace(/'([^']*)'/g, '<span class="str">\'$1\'</span>')
+      .replace(/\b(db\.schema\.visualization|db\.awaitIndexes)\b/g, '<span class="fn">$1</span>');
+  }
+
+  // ── Copy ──────────────────────────────────────────────────────────────────
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const text = document.getElementById('scriptOutput').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = '✅ Copied!';
+      setTimeout(() => btn.textContent = '📋 Copy', 2000);
+    });
+  });
+
+  // ── Error ─────────────────────────────────────────────────────────────────
+  function showError(msg) {
+    errorBox.classList.remove('hidden');
+    errorBox.textContent = '❌ ' + msg;
+    progressCard.style.display = 'none';
+  }
+
+  function toggleSteps() {
+    const d = document.getElementById('stepsDetail');
+    d.style.display = d.style.display === 'block' ? 'none' : 'block';
+  }
+</script>
+</body>
+</html>
